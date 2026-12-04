@@ -1,0 +1,13 @@
+/build/
+/dist/
+/.private/
+/.local/
+__pycache__/
+*.pyc
+*.bin
+*.eep
+*.elf
+*.hex
+!tests/fixtures/*.hex
+*.zip
+*.su

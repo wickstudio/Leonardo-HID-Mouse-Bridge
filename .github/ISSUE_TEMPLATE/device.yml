@@ -1,0 +1,28 @@
+name: Mouse compatibility
+description: Report physical or descriptor-test behavior for a USB mouse
+title: "[Device] "
+body:
+  - type: input
+    id: build
+    attributes:
+      label: Firmware version or commit
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Mouse or receiver model and USB VID:PID
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Hardware setup, OS, test steps and observed behavior
+      description: Include the affected controls and whether the same mouse works directly on the PC.
+    validations:
+      required: true
+  - type: textarea
+    id: descriptor
+    attributes:
+      label: Sanitized HID Report Descriptor
+      description: Add the interface number. Omit serial numbers and private captures.

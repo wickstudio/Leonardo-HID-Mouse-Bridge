@@ -1,0 +1,60 @@
+name: Build and test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Install formatter and Arduino CLI
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-format-18 clang-tidy-18
+          cli="$RUNNER_TEMP/arduino-cli"
+          mkdir -p "$cli"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://github.com/arduino/arduino-cli/releases/download/v1.6.0/arduino-cli_1.6.0_Linux_64bit.tar.gz \
+            --output "$cli/archive.tar.gz"
+          printf '321ee249f44c78053234fec0f36101092bc6021bf24939e15e0cc2449c5ed250  %s\n' \
+            "$cli/archive.tar.gz" | sha256sum --check
+          tar -xzf "$cli/archive.tar.gz" -C "$cli" arduino-cli
+          echo "$cli" >> "$GITHUB_PATH"
+
+      - name: Check C++ formatting
+        run: python3 scripts/format.py --tool clang-format-18
+
+      - name: Test with address and undefined behavior sanitizers
+        run: python3 scripts/test.py --sanitize
+
+      - name: Static analysis of the portable core
+        run: |
+          source_dir=firmware/LeonardoHIDMouseBridge
+          clang-tidy-18 --checks=-*,clang-analyzer-* --warnings-as-errors=* \
+            "$source_dir/HidReports.cpp" \
+            "$source_dir/UsbConfiguration.cpp" "$source_dir/MouseQueue.cpp" -- -std=c++11 -I "$source_dir"
+
+      - name: Compile Leonardo firmware
+        run: python3 scripts/build.py
+
+      - name: Package firmware and verify checksums
+        run: |
+          python3 scripts/release.py
+          cd dist
+          sha256sum --check SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: leonardo-hid-mouse-bridge
+          path: dist/
+          if-no-files-found: error
